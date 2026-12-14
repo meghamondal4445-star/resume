@@ -6,14 +6,14 @@ import { BotanicalHoverGrid } from './ui/card-hover-effect';
 import { Reveal } from './motion/Reveal';
 import { cn } from '../lib/utils';
 
-type ManuscriptPanel = 'publication' | 'thesis' | null;
+type ManuscriptPanel = 'publication' | 'thesis';
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 export function ResearchSection() {
   const [selectedPillarId, setSelectedPillarId] = useState<string | null>(null);
   const [activeManuscriptPanel, setActiveManuscriptPanel] =
-    useState<ManuscriptPanel>(null);
+    useState<ManuscriptPanel>('publication');
 
   const selectedPillar = profile.researchPillars.find(
     (pillar) => pillar.id === selectedPillarId,
@@ -23,8 +23,8 @@ export function ResearchSection() {
     setSelectedPillarId((current) => (current === id ? null : id));
   }
 
-  function toggleManuscriptPanel(panel: Exclude<ManuscriptPanel, null>) {
-    setActiveManuscriptPanel((current) => (current === panel ? null : panel));
+  function selectManuscriptPanel(panel: ManuscriptPanel) {
+    setActiveManuscriptPanel(panel);
   }
 
   return (
@@ -78,7 +78,7 @@ export function ResearchSection() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.26, ease: EASE_EDITORIAL }}
-              className="mt-4 rounded-2xl border border-forest/20 bg-parchment/60 px-6 py-5 backdrop-blur-md"
+              className="mt-4 rounded-2xl border border-forest/20 bg-parchment/75 px-6 py-5"
             >
               <p className="type-sm font-medium text-forest">
                 {selectedPillar.title}
@@ -125,8 +125,10 @@ export function ResearchSection() {
                       key={tab.id}
                       type="button"
                       role="tab"
+                      id={`manuscript-tab-${tab.id}`}
                       aria-selected={isActive}
-                      onClick={() => toggleManuscriptPanel(tab.id)}
+                      aria-controls={`manuscript-panel-${tab.id}`}
+                      onClick={() => selectManuscriptPanel(tab.id)}
                       className={cn(
                         'type-sm relative cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors duration-200',
                         isActive
@@ -152,10 +154,13 @@ export function ResearchSection() {
                 })}
               </div>
 
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="wait" initial={false}>
                 {activeManuscriptPanel === 'publication' && (
                   <motion.dl
                     key="manuscript-publication"
+                    id="manuscript-panel-publication"
+                    role="tabpanel"
+                    aria-labelledby="manuscript-tab-publication"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
@@ -186,6 +191,9 @@ export function ResearchSection() {
                 {activeManuscriptPanel === 'thesis' && (
                   <motion.div
                     key="manuscript-thesis"
+                    id="manuscript-panel-thesis"
+                    role="tabpanel"
+                    aria-labelledby="manuscript-tab-thesis"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}

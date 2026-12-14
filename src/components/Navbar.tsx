@@ -68,10 +68,10 @@ export function Navbar({ onOpenCv }: NavbarProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
           className={cn(
-            'pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full border px-4 py-1.5 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 sm:px-5',
+            'pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full border px-4 py-1.5 backdrop-blur-md transform-gpu transition-[background-color,border-color,box-shadow] duration-300 sm:px-5',
             scrolled
-              ? 'border-ink/12 bg-canvas/88 shadow-[0_14px_38px_-16px_rgba(22,38,31,0.24)]'
-              : 'border-white/75 bg-white/68 shadow-[0_10px_28px_-16px_rgba(22,38,31,0.16)]',
+              ? 'border-ink/12 bg-canvas/90 shadow-[0_14px_38px_-16px_rgba(22,38,31,0.24)]'
+              : 'border-white/75 bg-white/75 shadow-[0_10px_28px_-16px_rgba(22,38,31,0.16)]',
           )}
         >
           {/* Brand masthead */}
@@ -165,7 +165,7 @@ export function Navbar({ onOpenCv }: NavbarProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.2, ease: EASE_EDITORIAL }}
-              className="pointer-events-auto mt-2.5 w-full max-w-md rounded-2xl border border-ink/12 bg-canvas/95 p-4 shadow-xl backdrop-blur-xl lg:hidden"
+              className="pointer-events-auto mt-2.5 w-full max-w-md rounded-2xl border border-ink/12 bg-canvas/95 p-4 shadow-xl backdrop-blur-md lg:hidden"
             >
               <div className="flex flex-col gap-1">
                 {NAV_LINKS.map((item) => (
