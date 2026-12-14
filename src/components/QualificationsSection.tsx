@@ -54,7 +54,7 @@ export function QualificationsSection() {
       className="bg-botanical-mist border-t hairline-divider py-24 md:py-32"
     >
       <div className="mx-auto max-w-6xl px-6 lg:px-8">
-        <Reveal className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl">
             <h2 className="type-section-heading">National competitive qualifications</h2>
             <p className="type-body mt-4 text-[var(--color-ink-muted)]">

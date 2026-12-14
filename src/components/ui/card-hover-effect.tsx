@@ -5,20 +5,16 @@ import { GlowingEffect } from './glowing-effect';
 
 export interface HoverGridItem {
   id: string;
-  content: (state: { isHovered: boolean; isExpanded: boolean }) => ReactNode;
+  content: (state: { isHovered: boolean }) => ReactNode;
 }
 
 interface BotanicalHoverGridProps {
   items: HoverGridItem[];
-  expandedId: string | null;
-  onToggleExpand: (id: string) => void;
   className?: string;
 }
 
 export function BotanicalHoverGrid({
   items,
-  expandedId,
-  onToggleExpand,
   className,
 }: BotanicalHoverGridProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -27,35 +23,41 @@ export function BotanicalHoverGrid({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5',
+        'grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6',
         className,
       )}
     >
       {items.map((item, idx) => {
         const isHovered = hoveredIndex === idx;
-        const isExpanded = expandedId === item.id;
 
         return (
-          <motion.div
+          <motion.article
             key={item.id}
-            onMouseEnter={() => setHoveredIndex(idx)}
-            onMouseLeave={() => setHoveredIndex(null)}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') {
+                setHoveredIndex(idx);
+              }
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === 'mouse') {
+                setHoveredIndex((current) => (current === idx ? null : current));
+              }
+            }}
             whileHover={prefersReducedMotion ? undefined : { y: -4 }}
-            whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-            className="relative h-full w-full rounded-xl"
+            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            className="relative h-full w-full rounded-2xl"
           >
-            {/* Low-intensity dark-green ambient glow radiating from behind on hover/expand */}
+            {/* Soft dark-green ambient glow radiating from behind on hover */}
             <div
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute -inset-3 -z-10 rounded-2xl transition-opacity duration-200',
-                'bg-[radial-gradient(ellipse_at_center,rgba(33,73,56,0.28)_0%,rgba(19,34,27,0.14)_45%,transparent_75%)] blur-xl',
-                isHovered || isExpanded ? 'opacity-100' : 'opacity-0',
+                'pointer-events-none absolute -inset-3 -z-10 rounded-3xl transition-opacity duration-200',
+                'bg-[radial-gradient(ellipse_at_center,rgba(33,73,56,0.24)_0%,rgba(19,34,27,0.1)_48%,transparent_76%)] blur-xl',
+                isHovered ? 'opacity-100' : 'opacity-0',
               )}
             />
 
-            {/* Aceternity GlowingEffect tracing the card edge in botanical forest green */}
+            {/* Botanical GlowingEffect tracing the card edge on pointer proximity */}
             <GlowingEffect
               spread={48}
               glow
@@ -63,27 +65,22 @@ export function BotanicalHoverGrid({
               proximity={48}
               inactiveZone={0.01}
               movementDuration={0.28}
-              borderWidth={2}
+              borderWidth={1.75}
               variant="botanical"
               className="z-20"
             />
 
-            <button
-              type="button"
-              onClick={() => onToggleExpand(item.id)}
-              aria-expanded={isExpanded}
+            <div
               className={cn(
-                'relative z-10 flex h-full w-full cursor-pointer flex-col justify-between rounded-xl border p-6 text-left transition-[background-color,border-color,box-shadow] duration-200',
-                isExpanded
-                  ? 'border-forest/40 bg-white/92 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.26)]'
-                  : isHovered
-                    ? 'border-forest/35 bg-white/88 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.22)]'
-                    : 'hairline-divider bg-white/65 shadow-[0_6px_20px_-16px_rgba(22,38,31,0.1)]',
+                'relative z-10 flex h-full w-full flex-col rounded-2xl border p-6 transition-[background-color,border-color,box-shadow] duration-200 lg:p-7',
+                isHovered
+                  ? 'border-forest/35 bg-white/88 shadow-[0_18px_40px_-16px_rgba(33,73,56,0.22)]'
+                  : 'hairline-divider bg-white/62 shadow-[0_6px_20px_-16px_rgba(22,38,31,0.1)]',
               )}
             >
-              {item.content({ isHovered, isExpanded })}
-            </button>
-          </motion.div>
+              {item.content({ isHovered })}
+            </div>
+          </motion.article>
         );
       })}
     </div>

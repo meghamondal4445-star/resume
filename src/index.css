@@ -49,29 +49,31 @@ body {
 }
 
 /* Strict 3-size body hierarchy utilities */
-.type-section-heading {
-  font-family: var(--font-serif);
-  font-size: var(--text-heading);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-weight: 500;
-  color: var(--color-ink);
-}
+@layer components {
+  .type-section-heading {
+    font-family: var(--font-serif);
+    font-size: var(--text-heading);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    font-weight: 500;
+    color: var(--color-ink);
+  }
 
-.type-body {
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: 1.68;
-}
+  .type-body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.68;
+  }
 
-.type-sm {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  line-height: 1.55;
-}
+  .type-sm {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Botanical atmospheric background washes */
