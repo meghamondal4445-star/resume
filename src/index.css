@@ -20,8 +20,8 @@
   --text-sm: 0.875rem;
 
   --border-hairline: rgba(22, 38, 31, 0.12);
-  --surface-glass: rgba(255, 255, 255, 0.62);
-  --surface-glass-strong: rgba(247, 245, 240, 0.84);
+  --surface-glass: rgba(255, 255, 255, 0.7);
+  --surface-glass-strong: rgba(247, 245, 240, 0.88);
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -96,8 +96,8 @@ body {
 /* Frosted surfaces */
 .glass-surface {
   background-color: var(--surface-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow:
     0 1px 2px rgba(22, 38, 31, 0.04),
@@ -106,8 +106,8 @@ body {
 
 .glass-nav {
   background-color: var(--surface-glass-strong);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -162,15 +162,35 @@ button:focus-visible {
 
 @keyframes aurora {
   from {
-    background-position: 50% 50%, 50% 50%;
+    transform: translate3d(0%, 0, 0);
   }
   to {
-    background-position: 350% 50%, 350% 50%;
+    transform: translate3d(24%, 0, 0);
+  }
+}
+
+@keyframes aurora-secondary {
+  from {
+    transform: translate3d(18%, 0, 0);
+  }
+  to {
+    transform: translate3d(-4%, 0, 0);
   }
 }
 
 .animate-aurora {
-  animation: aurora 60s linear infinite;
+  animation: aurora 42s ease-in-out infinite alternate;
+}
+
+.animate-aurora-secondary {
+  animation: aurora-secondary 54s ease-in-out infinite alternate;
+}
+
+[data-aurora-paused="true"] .animate-aurora,
+[data-aurora-paused="true"] .animate-aurora-secondary,
+[data-modal-open="true"] .animate-aurora,
+[data-modal-open="true"] .animate-aurora-secondary {
+  animation-play-state: paused;
 }
 
 /* Botanical footer leaf & stem motion */
@@ -222,13 +242,75 @@ button:focus-visible {
   animation: stem-breathe 9s ease-in-out infinite;
 }
 
+[data-footer-paused="true"] .botanical-leaf-a,
+[data-footer-paused="true"] .botanical-leaf-b,
+[data-footer-paused="true"] .botanical-stem,
+[data-modal-open="true"] .botanical-leaf-a,
+[data-modal-open="true"] .botanical-leaf-b,
+[data-modal-open="true"] .botanical-stem {
+  animation-play-state: paused;
+}
+
 @media print {
+  @page {
+    margin: 14mm 16mm;
+  }
+  html,
   body {
     background: #ffffff !important;
     color: #111111 !important;
+    overflow: visible !important;
+    height: auto !important;
   }
   .no-print {
     display: none !important;
+  }
+  body[data-print-modal="true"] > *:not([data-print-modal-root="true"]) {
+    display: none !important;
+  }
+  body[data-print-modal="true"] [data-print-modal-root="true"] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+  body[data-print-modal="true"] [data-print-modal-sheet="true"] {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  body[data-print-modal="true"] [data-print-modal-body="true"] {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body[data-print-modal="true"] [data-print-modal-body="true"] h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  body[data-print-modal="true"] [data-print-modal-body="true"] section {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 
