@@ -42,6 +42,11 @@ export function ModalShell({
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.dataset.modalOpen = 'true';
+    if (printFriendly) {
+      document.body.dataset.printModal = 'true';
+    }
+    window.dispatchEvent(new CustomEvent('portfolio:modal-change', { detail: { open: true } }));
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -54,9 +59,14 @@ export function ModalShell({
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      delete document.documentElement.dataset.modalOpen;
+      if (printFriendly) {
+        delete document.body.dataset.printModal;
+      }
+      window.dispatchEvent(new CustomEvent('portfolio:modal-change', { detail: { open: false } }));
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, printFriendly]);
 
   if (typeof document === 'undefined') return null;
 
@@ -64,36 +74,38 @@ export function ModalShell({
     <AnimatePresence>
       {open && (
         <motion.div
+          data-print-modal-root={printFriendly ? 'true' : undefined}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: EASE_EDITORIAL }}
+          transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
           onClick={onClose}
           className={cn(
-            'fixed inset-0 z-50 flex items-center justify-center bg-forest-deep/35 p-4 backdrop-blur-md sm:p-6',
+            'fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(19,34,27,0.44)_0%,rgba(19,34,27,0.62)_100%)] p-4 sm:p-6 md:bg-forest-deep/45 md:backdrop-blur-[4px]',
             printFriendly &&
               'print:static print:inset-auto print:block print:bg-transparent print:p-0 print:backdrop-blur-none',
           )}
         >
           <motion.div
+            data-print-modal-sheet={printFriendly ? 'true' : undefined}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.28, ease: EASE_EDITORIAL }}
+            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.99 }}
+            transition={{ duration: 0.22, ease: EASE_EDITORIAL }}
             onClick={(event) => event.stopPropagation()}
             className={cn(
-              'glass-surface flex h-[88vh] max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-canvas/95',
+              'flex h-[88vh] max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/75 bg-canvas shadow-[0_1px_2px_rgba(22,38,31,0.06),0_24px_60px_-24px_rgba(19,34,27,0.34)] transform-gpu',
               printFriendly &&
-                'print:h-auto print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:shadow-none',
+                'print:block print:h-auto print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:shadow-none',
             )}
           >
             <header
               className={cn(
                 'flex items-start justify-between gap-6 border-b hairline-divider px-6 py-6 md:px-10',
-                printFriendly && 'print:px-0 print:pt-0',
+                printFriendly && 'print:px-0 print:pt-0 print:pb-4',
               )}
             >
               <div>
@@ -123,9 +135,10 @@ export function ModalShell({
             </header>
 
             <div
+              data-print-modal-body={printFriendly ? 'true' : undefined}
               className={cn(
                 'no-scrollbar flex-1 space-y-8 overflow-y-auto px-6 py-6 md:px-10 md:py-8',
-                printFriendly && 'print:overflow-visible print:px-0 print:py-6',
+                printFriendly && 'print:overflow-visible print:px-0 print:py-5 print:space-y-6',
               )}
             >
               {children}

@@ -73,12 +73,12 @@ export function BotanicalHoverGrid({
               onClick={() => onToggleExpand(item.id)}
               aria-expanded={isExpanded}
               className={cn(
-                'relative z-10 flex h-full w-full cursor-pointer flex-col justify-between rounded-xl border p-6 text-left backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200',
+                'relative z-10 flex h-full w-full cursor-pointer flex-col justify-between rounded-xl border p-6 text-left transition-[background-color,border-color,box-shadow] duration-200',
                 isExpanded
-                  ? 'border-forest/40 bg-white/88 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.26)]'
+                  ? 'border-forest/40 bg-white/92 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.26)]'
                   : isHovered
-                    ? 'border-forest/35 bg-white/85 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.22)]'
-                    : 'hairline-divider bg-white/55 shadow-[0_6px_20px_-16px_rgba(22,38,31,0.1)]',
+                    ? 'border-forest/35 bg-white/88 shadow-[0_18px_40px_-14px_rgba(33,73,56,0.22)]'
+                    : 'hairline-divider bg-white/65 shadow-[0_6px_20px_-16px_rgba(22,38,31,0.1)]',
               )}
             >
               {item.content({ isHovered, isExpanded })}

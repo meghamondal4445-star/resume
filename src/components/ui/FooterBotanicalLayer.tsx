@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../../lib/utils';
 
@@ -464,12 +464,27 @@ function RootNetwork({
  */
 export function FooterBotanicalLayer({ className }: { className?: string }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div
+      ref={containerRef}
+      data-footer-paused={!inView ? 'true' : undefined}
       aria-hidden="true"
       className={cn(
-        'no-print pointer-events-none absolute inset-0 z-0 overflow-hidden select-none',
+        'no-print pointer-events-none absolute inset-0 z-0 overflow-hidden select-none [contain:layout_paint]',
         className,
       )}
     >

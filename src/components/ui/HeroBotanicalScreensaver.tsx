@@ -37,6 +37,9 @@ interface DriftLeafSpec {
   spinDelta: number;
 }
 
+const PATH_LEN = 100;
+const PATH_GAP = 200;
+
 function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
@@ -262,84 +265,236 @@ function evalCubic(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point
   };
 }
 
-interface AnimatedTwigProps {
-  slot: 0 | 1;
-  active: boolean;
-  initialOffsetMs: number;
-  width: number;
-  height: number;
+interface TwigDomRefs {
+  main: SVGPathElement | null;
+  twist: SVGPathElement | null;
+  leaves: Array<SVGGElement | null>;
+  leafHidden: boolean[];
 }
 
-function AnimatedTwig({ slot, active, initialOffsetMs, width, height }: AnimatedTwigProps) {
-  const [spec, setSpec] = useState<TwigSpec>(() =>
-    generateTwigSpec(slot + 1, slot, width, height),
-  );
-  const mainRef = useRef<SVGPathElement>(null);
-  const twistRef = useRef<SVGPathElement>(null);
-  const leafRefs = useRef<Array<SVGGElement | null>>([]);
-  const idCounter = useRef(slot + 2);
-  const firstCycleRef = useRef(true);
+/**
+ * Hero-only procedural botanical screensaver layer:
+ * Curved, twisted twigs with outlined greenery draw smoothly across open margins,
+ * vanish from their trailing end, and originate anew from another location,
+ * accompanied by a single gently drifting leaf.
+ *
+ * Uses a single consolidated rAF loop, deferred post-paint start, normalized
+ * pathLength=100 (zero getTotalLength layout calls), and debounced ResizeObserver.
+ */
+export function HeroBotanicalScreensaver({ className }: { className?: string }) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [size, setSize] = useState({ w: 1440, h: 860 });
+
+  const idCounterRef = useRef(4);
+  const twig0SpecRef = useRef<TwigSpec>(generateTwigSpec(1, 0, 1440, 860));
+  const twig1SpecRef = useRef<TwigSpec>(generateTwigSpec(2, 1, 1440, 860));
+  const driftSpecRef = useRef<DriftLeafSpec>(generateDriftLeafSpec(1, 1440, 860));
+
+  const twig0ElapsedRef = useRef(1400);
+  const twig1ElapsedRef = useRef(-2400);
+  const driftElapsedRef = useRef(0);
+
+  const twig0Refs = useRef<TwigDomRefs>({
+    main: null,
+    twist: null,
+    leaves: [],
+    leafHidden: [true, true, true, true],
+  });
+  const twig1Refs = useRef<TwigDomRefs>({
+    main: null,
+    twist: null,
+    leaves: [],
+    leafHidden: [true, true, true, true],
+  });
+  const driftGroupRef = useRef<SVGGElement>(null);
+
+  // Defer startup past initial paint so first paint + hero text reveal have zero contention
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 350);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
-    setSpec(generateTwigSpec(idCounter.current++, slot, width, height));
-  }, [width, height, slot]);
+    const node = containerRef.current;
+    if (!node) return;
 
+    let resizeTimer = 0;
+
+    const applySize = (force = false) => {
+      const rect = node.getBoundingClientRect();
+      const nextW = Math.round(rect.width);
+      const nextH = Math.round(rect.height);
+      if (nextW <= 0 || nextH <= 0) return;
+
+      setSize((prev) => {
+        // Ignore mobile browser URL-bar height-only jitter while scrolling
+        if (!force && Math.abs(nextW - prev.w) < 4 && Math.abs(nextH - prev.h) < 100) {
+          return prev;
+        }
+        return { w: nextW, h: nextH };
+      });
+    };
+
+    applySize(true);
+
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => applySize(false), 150);
+    });
+    ro.observe(node);
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.05 },
+    );
+    observer.observe(node);
+
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const onModalChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ open: boolean }>).detail;
+      setModalOpen(Boolean(detail?.open));
+    };
+    window.addEventListener('portfolio:modal-change', onModalChange);
+
+    return () => {
+      window.clearTimeout(resizeTimer);
+      ro.disconnect();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('portfolio:modal-change', onModalChange);
+    };
+  }, []);
+
+  const isDesktop = size.w >= 1024;
+  const isMobile = size.w < 768;
+  const isAnimating = !prefersReducedMotion && ready && inView && tabVisible && !modalOpen;
+
+  // Regenerate geometry directly on DOM refs when viewport size genuinely changes
   useEffect(() => {
-    const mainEl = mainRef.current;
-    const twistEl = twistRef.current;
-    if (!mainEl || !twistEl || !active) return;
+    const refreshTwigDom = (spec: TwigSpec, refs: TwigDomRefs) => {
+      if (refs.main) {
+        refs.main.setAttribute('d', spec.mainPath);
+        refs.main.setAttribute('stroke', spec.twigColor);
+        refs.main.style.strokeDasharray = `0 ${PATH_GAP}`;
+      }
+      if (refs.twist) {
+        refs.twist.setAttribute('d', spec.twistPath);
+        refs.twist.setAttribute('stroke', spec.twistColor);
+        refs.twist.style.strokeDasharray = `0 ${PATH_GAP}`;
+      }
+      refs.leaves.forEach((el, i) => {
+        if (el) el.style.opacity = '0';
+        refs.leafHidden[i] = true;
+      });
+    };
 
-    const mainLen = mainEl.getTotalLength();
-    const twistLen = twistEl.getTotalLength();
+    twig0SpecRef.current = generateTwigSpec(idCounterRef.current++, 0, size.w, size.h);
+    twig1SpecRef.current = generateTwigSpec(idCounterRef.current++, 1, size.w, size.h);
+    driftSpecRef.current = generateDriftLeafSpec(idCounterRef.current++, size.w, size.h);
+    refreshTwigDom(twig0SpecRef.current, twig0Refs.current);
+    refreshTwigDom(twig1SpecRef.current, twig1Refs.current);
+  }, [size.w, size.h]);
+
+  // Single consolidated rAF loop for twigs + drifting leaf
+  useEffect(() => {
+    if (!isAnimating) return;
 
     let rafId = 0;
     let lastTime = performance.now();
-    let elapsed = firstCycleRef.current ? initialOffsetMs : 0;
-    firstCycleRef.current = false;
+    let lastRenderTime = lastTime;
+    const minFrameMs = isMobile ? 32 : 0; // ~30fps on mobile, native on desktop
 
-    const tick = (now: number) => {
-      const dt = Math.min(250, now - lastTime);
-      lastTime = now;
-      elapsed += dt;
+    const resetTwig = (slot: 0 | 1, refs: TwigDomRefs) => {
+      const next = generateTwigSpec(idCounterRef.current++, slot, size.w, size.h);
+      if (slot === 0) {
+        twig0SpecRef.current = next;
+        twig0ElapsedRef.current = 0;
+      } else {
+        twig1SpecRef.current = next;
+        twig1ElapsedRef.current = 0;
+      }
+      if (refs.main) {
+        refs.main.setAttribute('d', next.mainPath);
+        refs.main.setAttribute('stroke', next.twigColor);
+        refs.main.style.strokeDasharray = `0 ${PATH_GAP}`;
+      }
+      if (refs.twist) {
+        refs.twist.setAttribute('d', next.twistPath);
+        refs.twist.setAttribute('stroke', next.twistColor);
+        refs.twist.style.strokeDasharray = `0 ${PATH_GAP}`;
+      }
+      refs.leaves.forEach((el, i) => {
+        if (el) el.style.opacity = '0';
+        refs.leafHidden[i] = true;
+      });
+    };
+
+    const updateTwig = (
+      slot: 0 | 1,
+      spec: TwigSpec,
+      elapsed: number,
+      refs: TwigDomRefs,
+      now: number,
+    ) => {
+      const mainEl = refs.main;
+      const twistEl = refs.twist;
+      if (!mainEl || !twistEl) return;
 
       if (elapsed < 0) {
-        mainEl.style.strokeDasharray = `0 ${(mainLen * 2).toFixed(1)}`;
-        twistEl.style.strokeDasharray = `0 ${(twistLen * 2).toFixed(1)}`;
-        leafRefs.current.forEach((el) => {
-          if (el) el.style.opacity = '0';
+        mainEl.style.strokeDasharray = `0 ${PATH_GAP}`;
+        twistEl.style.strokeDasharray = `0 ${PATH_GAP}`;
+        refs.leaves.forEach((el, i) => {
+          if (el && !refs.leafHidden[i]) {
+            el.style.opacity = '0';
+            refs.leafHidden[i] = true;
+          }
         });
-        rafId = requestAnimationFrame(tick);
         return;
       }
 
       const p = elapsed / spec.durationMs;
       if (p >= 1) {
-        setSpec(generateTwigSpec(idCounter.current++, slot, width, height));
+        resetTwig(slot, refs);
         return;
       }
 
-      // Draw forward from 0 -> 0.56, vanish smoothly from the back end from 0.42 -> 1.0
       const head = easeInOutSine(p / 0.56);
       const tail = easeInOutSine((p - 0.42) / 0.58);
+      const headLen = head * PATH_LEN;
+      const tailLen = tail * PATH_LEN;
+      const visLen = Math.max(0, headLen - tailLen);
+      const dash = `${visLen.toFixed(2)} ${PATH_GAP}`;
+      const offset = `${(-tailLen).toFixed(2)}`;
 
-      const headMain = head * mainLen;
-      const tailMain = tail * mainLen;
-      const visMain = Math.max(0, headMain - tailMain);
-      mainEl.style.strokeDasharray = `${visMain.toFixed(1)} ${(mainLen * 2).toFixed(1)}`;
-      mainEl.style.strokeDashoffset = `${(-tailMain).toFixed(1)}`;
+      mainEl.style.strokeDasharray = dash;
+      mainEl.style.strokeDashoffset = offset;
+      twistEl.style.strokeDasharray = dash;
+      twistEl.style.strokeDashoffset = offset;
 
-      const headTwist = head * twistLen;
-      const tailTwist = tail * twistLen;
-      const visTwist = Math.max(0, headTwist - tailTwist);
-      twistEl.style.strokeDasharray = `${visTwist.toFixed(1)} ${(twistLen * 2).toFixed(1)}`;
-      twistEl.style.strokeDashoffset = `${(-tailTwist).toFixed(1)}`;
-
-      spec.leaves.forEach((leaf, idx) => {
-        const el = leafRefs.current[idx];
-        if (!el) return;
+      for (let idx = 0; idx < spec.leaves.length; idx++) {
+        const el = refs.leaves[idx];
+        if (!el) continue;
+        const leaf = spec.leaves[idx];
         const growIn = clamp01((head - leaf.t) / 0.12);
         const fadeOut = clamp01((leaf.t + 0.08 - tail) / 0.14);
         const vis = Math.min(growIn, fadeOut);
+
+        if (vis <= 0.001) {
+          if (!refs.leafHidden[idx]) {
+            el.style.opacity = '0';
+            refs.leafHidden[idx] = true;
+          }
+          continue;
+        }
+
+        refs.leafHidden[idx] = false;
         const s = leaf.scale * (0.45 + 0.55 * vis);
         const sway = Math.sin(now * 0.0018 + idx * 1.4) * 4.5;
         el.style.opacity = `${(vis * 0.96).toFixed(3)}`;
@@ -347,43 +502,87 @@ function AnimatedTwig({ slot, active, initialOffsetMs, width, height }: Animated
           'transform',
           `translate(${leaf.x.toFixed(1)}, ${leaf.y.toFixed(1)}) rotate(${(leaf.angleDeg + sway).toFixed(2)}) scale(${s.toFixed(3)})`,
         );
-      });
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(250, now - lastTime);
+      lastTime = now;
+
+      twig0ElapsedRef.current += dt;
+      if (isDesktop) twig1ElapsedRef.current += dt;
+      driftElapsedRef.current += dt;
+
+      if (minFrameMs === 0 || now - lastRenderTime >= minFrameMs) {
+        lastRenderTime = now;
+
+        updateTwig(0, twig0SpecRef.current, twig0ElapsedRef.current, twig0Refs.current, now);
+        if (isDesktop) {
+          updateTwig(1, twig1SpecRef.current, twig1ElapsedRef.current, twig1Refs.current, now);
+        }
+
+        const driftEl = driftGroupRef.current;
+        if (driftEl) {
+          const dSpec = driftSpecRef.current;
+          const dp = driftElapsedRef.current / dSpec.durationMs;
+          if (dp >= 1) {
+            driftSpecRef.current = generateDriftLeafSpec(idCounterRef.current++, size.w, size.h);
+            driftElapsedRef.current = 0;
+            driftEl.style.opacity = '0';
+          } else {
+            const pos = evalCubic(dSpec.p0, dSpec.p1, dSpec.p2, dSpec.p3, dp);
+            const bobY = Math.sin(dp * Math.PI * 5) * 14;
+            const angle = dSpec.baseSpin + dSpec.spinDelta * dp + Math.sin(dp * Math.PI * 4) * 14;
+            const fade = Math.sin(clamp01(dp) * Math.PI);
+            driftEl.style.opacity = `${(fade * 0.65).toFixed(3)}`;
+            driftEl.setAttribute(
+              'transform',
+              `translate(${pos.x.toFixed(1)}, ${(pos.y + bobY).toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${dSpec.scale.toFixed(2)})`,
+            );
+          }
+        }
+      }
 
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [spec, active, initialOffsetMs, slot, width, height]);
+  }, [isAnimating, isDesktop, isMobile, size.w, size.h]);
 
-  return (
+  const renderTwigGroup = (spec: TwigSpec, refs: React.MutableRefObject<TwigDomRefs>, prefix: string) => (
     <g>
-      {/* Main curved botanical twig */}
       <path
-        ref={mainRef}
+        ref={(node) => {
+          refs.current.main = node;
+        }}
         d={spec.mainPath}
+        pathLength={PATH_LEN}
         stroke={spec.twigColor}
         strokeWidth="1.75"
         strokeOpacity="0.52"
         strokeLinecap="round"
+        strokeDasharray={`0 ${PATH_GAP}`}
         fill="none"
       />
-      {/* Delicate twisted companion tendril */}
       <path
-        ref={twistRef}
+        ref={(node) => {
+          refs.current.twist = node;
+        }}
         d={spec.twistPath}
+        pathLength={PATH_LEN}
         stroke={spec.twistColor}
         strokeWidth="1.05"
         strokeOpacity="0.42"
         strokeLinecap="round"
+        strokeDasharray={`0 ${PATH_GAP}`}
         fill="none"
       />
-      {/* Outlined botanical greenery leaves along the twig */}
-      {spec.leaves.map((_leaf, idx) => (
+      {[0, 1, 2, 3].map((idx) => (
         <g
-          key={`${spec.id}-leaf-${idx}`}
+          key={`${prefix}-leaf-${idx}`}
           ref={(node) => {
-            leafRefs.current[idx] = node;
+            refs.current.leaves[idx] = node;
           }}
           style={{ opacity: 0 }}
         >
@@ -408,140 +607,13 @@ function AnimatedTwig({ slot, active, initialOffsetMs, width, height }: Animated
       ))}
     </g>
   );
-}
-
-function DriftingLeaf({
-  active,
-  width,
-  height,
-}: {
-  active: boolean;
-  width: number;
-  height: number;
-}) {
-  const [spec, setSpec] = useState<DriftLeafSpec>(() =>
-    generateDriftLeafSpec(1, width, height),
-  );
-  const groupRef = useRef<SVGGElement>(null);
-  const idCounter = useRef(2);
-
-  useEffect(() => {
-    setSpec(generateDriftLeafSpec(idCounter.current++, width, height));
-  }, [width, height]);
-
-  useEffect(() => {
-    const el = groupRef.current;
-    if (!el || !active) return;
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    let elapsed = 0;
-
-    const tick = (now: number) => {
-      const dt = Math.min(250, now - lastTime);
-      lastTime = now;
-      elapsed += dt;
-
-      const p = elapsed / spec.durationMs;
-      if (p >= 1) {
-        setSpec(generateDriftLeafSpec(idCounter.current++, width, height));
-        return;
-      }
-
-      const pos = evalCubic(spec.p0, spec.p1, spec.p2, spec.p3, p);
-      const bobY = Math.sin(p * Math.PI * 5) * 14;
-      const angle = spec.baseSpin + spec.spinDelta * p + Math.sin(p * Math.PI * 4) * 14;
-      const fade = Math.sin(clamp01(p) * Math.PI);
-
-      el.style.opacity = `${(fade * 0.65).toFixed(3)}`;
-      el.setAttribute(
-        'transform',
-        `translate(${pos.x.toFixed(1)}, ${(pos.y + bobY).toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${spec.scale.toFixed(2)})`,
-      );
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [spec, active, width, height]);
-
-  return (
-    <g ref={groupRef} style={{ opacity: 0 }}>
-      <path
-        d="M0 -15 C8 -9 10 3 0 15 C-10 3 -8 -9 0 -15 Z"
-        fill="#738d7a"
-        fillOpacity="0.24"
-        stroke="#214938"
-        strokeOpacity="0.58"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -13 L0 17 M0 -3 C-3 -6 -4 -7 -5 -9 M0 2 C3 -1 4 -2 5 -4"
-        stroke="#214938"
-        strokeOpacity="0.42"
-        strokeWidth="0.8"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </g>
-  );
-}
-
-/**
- * Hero-only procedural botanical screensaver layer:
- * Curved, twisted twigs with outlined greenery draw smoothly across open margins,
- * vanish from their trailing end, and originate anew from another location,
- * accompanied by a single gently drifting leaf.
- */
-export function HeroBotanicalScreensaver({ className }: { className?: string }) {
-  const prefersReducedMotion = Boolean(useReducedMotion());
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(true);
-  const [tabVisible, setTabVisible] = useState(true);
-  const [size, setSize] = useState({ w: 1440, h: 860 });
-
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node) return;
-
-    const updateSize = () => {
-      const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setSize({ w: Math.round(rect.width), h: Math.round(rect.height) });
-      }
-    };
-    updateSize();
-
-    const ro = new ResizeObserver(updateSize);
-    ro.observe(node);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
-      { threshold: 0.05 },
-    );
-    observer.observe(node);
-
-    const onVisibility = () => setTabVisible(!document.hidden);
-    document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      ro.disconnect();
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
-
-  const isDesktop = size.w >= 1024;
-  const isAnimating = !prefersReducedMotion && inView && tabVisible;
 
   return (
     <div
       ref={containerRef}
       aria-hidden="true"
       className={cn(
-        'no-print pointer-events-none absolute inset-0 z-[1] overflow-hidden select-none',
+        'no-print pointer-events-none absolute inset-0 z-[1] overflow-hidden select-none [contain:strict]',
         className,
       )}
     >
@@ -579,23 +651,27 @@ export function HeroBotanicalScreensaver({ className }: { className?: string }) 
           </g>
         ) : (
           <>
-            <AnimatedTwig
-              slot={0}
-              active={isAnimating}
-              initialOffsetMs={1400}
-              width={size.w}
-              height={size.h}
-            />
-            {isDesktop && (
-              <AnimatedTwig
-                slot={1}
-                active={isAnimating}
-                initialOffsetMs={-2400}
-                width={size.w}
-                height={size.h}
+            {renderTwigGroup(twig0SpecRef.current, twig0Refs, 'twig0')}
+            {isDesktop && renderTwigGroup(twig1SpecRef.current, twig1Refs, 'twig1')}
+            <g ref={driftGroupRef} style={{ opacity: 0 }}>
+              <path
+                d="M0 -15 C8 -9 10 3 0 15 C-10 3 -8 -9 0 -15 Z"
+                fill="#738d7a"
+                fillOpacity="0.24"
+                stroke="#214938"
+                strokeOpacity="0.58"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
               />
-            )}
-            <DriftingLeaf active={isAnimating} width={size.w} height={size.h} />
+              <path
+                d="M0 -13 L0 17 M0 -3 C-3 -6 -4 -7 -5 -9 M0 2 C3 -1 4 -2 5 -4"
+                stroke="#214938"
+                strokeOpacity="0.42"
+                strokeWidth="0.8"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </g>
           </>
         )}
       </svg>

@@ -1,4 +1,4 @@
-import type { ReactNode, HTMLProps } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type HTMLProps } from 'react';
 import { cn } from '../../lib/utils';
 
 interface AuroraBackgroundProps extends HTMLProps<HTMLDivElement> {
@@ -14,8 +14,25 @@ export function AuroraBackground({
   backgroundOverlay,
   ...props
 }: AuroraBackgroundProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.01 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
+      ref={rootRef}
+      data-aurora-paused={!inView ? 'true' : undefined}
       className={cn(
         'relative flex flex-col justify-center overflow-hidden bg-canvas text-ink',
         className,
@@ -23,7 +40,11 @@ export function AuroraBackground({
       {...props}
     >
       <div
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+        className={cn(
+          'pointer-events-none absolute inset-0 isolate overflow-hidden [contain:layout_paint]',
+          showRadialGradient &&
+            '[mask-image:radial-gradient(ellipse_85%_75%_at_60%_25%,black_25%,transparent_100%)]',
+        )}
         aria-hidden="true"
         style={
           {
@@ -34,15 +55,20 @@ export function AuroraBackground({
           } as React.CSSProperties
         }
       >
+        {/* Primary GPU-composited drifting botanical aurora texture */}
         <div
           className={cn(
-            'animate-aurora pointer-events-none absolute -inset-[10px] opacity-80 blur-[28px] will-change-transform',
+            'animate-aurora pointer-events-none absolute -inset-y-6 -left-[60%] w-[220%] opacity-80 blur-[18px] will-change-transform',
             '[background-image:var(--ivory-base),var(--aurora)]',
-            '[background-size:300%,_200%]',
-            '[background-position:50%_50%,50%_50%]',
-            'after:content-[""] after:absolute after:inset-0 after:[background-image:var(--ivory-base),var(--aurora)] after:[background-size:200%,_100%] after:animate-aurora after:[background-attachment:fixed] after:mix-blend-multiply',
-            showRadialGradient &&
-              '[mask-image:radial-gradient(ellipse_85%_75%_at_60%_25%,black_25%,transparent_100%)]',
+            '[background-size:140%_100%,_95%_100%]',
+          )}
+        />
+        {/* Secondary counter-drifting soft mist layer (replaces fixed-attachment multiply) */}
+        <div
+          className={cn(
+            'animate-aurora-secondary pointer-events-none absolute -inset-y-6 -left-[50%] w-[210%] opacity-45 blur-[20px] will-change-transform',
+            '[background-image:var(--aurora)]',
+            '[background-size:110%_100%]',
           )}
         />
       </div>
